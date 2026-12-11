@@ -806,6 +806,18 @@ function lbBtnDraw(){
   g.fillRect(x-2.5,y+6,5,6);g.beginPath();g.roundRect(x-8,y+11,16,5,2);g.fill();
   g.restore();
 }
+// Opt-in leaderboard reminder: hidden as soon as the existing name is saved.
+function leaderboardReminder(){
+  try{if(localStorage.getItem('hoplbname'))return}catch(e){}
+  g.save();
+  text('Join the Leaderboard!',W/2,30,Math.min(22,(W-18)/11));
+  const b=lbBtn(),x=b.x+b.w/2,y=b.y+b.h+6;
+  g.fillStyle='#e42c37';g.strokeStyle='#fff';g.lineWidth=2;g.lineJoin='round';
+  g.beginPath();g.moveTo(x,y);g.lineTo(x+10,y+10);g.lineTo(x+4,y+10);
+  g.lineTo(x+4,y+19);g.lineTo(x-4,y+19);g.lineTo(x-4,y+10);
+  g.lineTo(x-10,y+10);g.closePath();g.stroke();g.fill();
+  g.restore();
+}
 function hBtnDraw(){
   const b=hBtn();g.save();pressTransform(b);
   g.fillStyle='rgba(20,40,60,.3)';g.beginPath();g.roundRect(b.x,b.y+4,b.w,b.h,12);g.fill();
@@ -1023,7 +1035,7 @@ function draw(){
   if(state==='home'){
     text('HOP BALL',W/2,150,52);
     btn(playBtn(),'PLAY','#ff9f2e','#ffc266',34,1+Math.sin(t*4)*.03);
-    achBtnDraw();gearBtnDraw();if(EVENT_HANUKKAH)hBtnDraw();lbBtnDraw();
+    achBtnDraw();gearBtnDraw();if(EVENT_HANUKKAH)hBtnDraw();lbBtnDraw();leaderboardReminder();
     if(hmode)text('Happy Hanukkah!',W/2,200,26,'#ffd84a');
     btn(skinsBtn(),'SKINS','#4a90e2','#7db8f5',26);
     text('Best: '+best,W/2,535,22);
