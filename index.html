@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Hop Ball</title>
-<meta name="claude:search" content="A one-tap arcade game like Flappy Bird with a home screen, Play button, and Home or Retry after a crash, plus a Skins screen with a rare golden ball and an Achievements screen with medals, plus a Settings menu, music, sound effects, a pause menu, a day and night cycle, confetti milestones, background wildlife and a record tree medal. A smooth white ball hops between tall trees; tap the screen or press space to jump. Parallax hills, clouds, squash and stretch animation, particles, score and best score. Includes a limited-time Hanukkah mode with colorful candle obstacles, dreidels, a menorah button and festive lights, a sufganiyah doughnut skin, and a sleeping ball easter egg on the home screen. A rare meteor can streak across the sky and crash into the hills; surviving until it lands unlocks a glowing lava-rock Meteorite skin. A trophy button opens a global online leaderboard with usernames, ranks and gold, silver and bronze top three.">
+<meta name="claude:search" content="A one-tap arcade game like Flappy Bird with a home screen, Play button, and Home or Retry after a crash, plus a Skins screen with a rare golden ball and an Achievements screen with medals, plus a Settings menu, music, sound effects, a pause menu, a day and night cycle, confetti milestones, background wildlife and a record tree medal. A smooth white ball hops between tall trees; tap the screen or press space to jump. Parallax hills, clouds, squash and stretch animation, particles, score and best score. Includes a limited-time Hanukkah mode with colorful candle obstacles, dreidels, a menorah button and festive lights, a sufganiyah doughnut skin, and a sleeping ball easter egg on the home screen. A rare meteor can streak across the sky and crash into the hills; surviving until it lands unlocks a glowing lava-rock Meteorite skin. A trophy button opens a global online leaderboard with usernames, ranks and gold, silver and bronze top three, plus player profiles with owned skins and achievement counts.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <style>
 :root{color-scheme:light dark;--bg:#1b2a3a}
@@ -31,6 +31,20 @@ canvas{display:block;margin:0 auto}
 #lbi{font:700 18px system-ui,sans-serif;padding:10px 12px;border:3px solid #cfdbe8;border-radius:12px;outline:none;-webkit-user-select:text;user-select:text}
 #lbi:focus{border-color:#ff9f2e}
 #lbe{color:#d9463e;font-weight:700;font-size:14px;min-height:18px}
+/* Player profiles: use the existing leaderboard palette and card style. */
+.profile-icon{flex:none;display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:10px;background:#e0eaf5;color:#41668b;cursor:pointer;padding:0}
+.profile-icon:active{background:#c7d9ef}
+.profile-icon:focus-visible,#profileclose:focus-visible{outline:3px solid #ff9f2e;outline-offset:2px}
+#profile{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;background:rgba(10,20,40,.45);padding:14px;box-sizing:border-box}
+#profilecard{width:min(100%,320px);max-height:90%;overflow:auto;touch-action:pan-y;box-sizing:border-box;gap:12px;box-shadow:0 8px 24px rgba(10,20,40,.3);text-align:center}
+#profiletitle{font-size:23px;overflow-wrap:anywhere;margin:0}
+#profileach{font-weight:800;color:#41668b}
+#profileskins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pskin{display:flex;flex-direction:column;align-items:center;gap:4px;border:2px solid #d5e0eb;border-radius:14px;background:#f8fbfe;padding:8px 4px;min-width:0;font-weight:800;font-size:13px;color:#24323f}
+.pskin.equipped{border-color:#ff9f2e;background:#fff4e3}
+.pskin canvas{width:64px;height:64px;display:block;margin:0}
+.pskin small{font-size:11px;color:#9a5500}
+#profileclose{align-self:center}
 </style>
 </head>
 <body>
@@ -184,10 +198,11 @@ function earn(id){
   got.push(id);
   try{localStorage.setItem('hopach',JSON.stringify(got))}catch(e){}
   achQ.push(ACH.find(a=>a.id===id).name);
+  if(window.LB)window.LB.profileChanged();
   if(ACH.every(a=>a.id==='all'||got.includes(a.id)))earn('all');
 }
 function chk(){ACH.forEach(a=>{if(a.t&&score>=a.t)earn(a.id)})}
-function saveSk(){try{localStorage.setItem('hopmet',ownM?'1':'0');localStorage.setItem('hopsuf',ownS?'1':'0');localStorage.setItem('hopgold',owned?'1':'0');localStorage.setItem('hopskin',skin)}catch(e){}}
+function saveSk(){try{localStorage.setItem('hopmet',ownM?'1':'0');localStorage.setItem('hopsuf',ownS?'1':'0');localStorage.setItem('hopgold',owned?'1':'0');localStorage.setItem('hopskin',skin)}catch(e){}if(window.LB)window.LB.profileChanged()}
 function pick(i){
   const k=SK()[i][0];
   if((k==='gold'&&!owned)||(k==='suf'&&!ownS)||(k==='met'&&!ownM)){msgT=2.2;msgK=k;return}
@@ -565,19 +580,19 @@ function candle(tr,e,up){
     g.fillStyle='#ff9f2e';g.beginPath();g.ellipse(cx,fy,5,9*f,0,0,7);g.fill();
     g.fillStyle='#ffe66b';g.beginPath();g.ellipse(cx,fy,2.6,5*f,0,0,7);g.fill()}
 }
-function sugar(){
-  g.fillStyle='#fffaf2';g.beginPath();g.ellipse(0,-6,14,8,0,Math.PI,0);g.fill();
-  [[-11,-4],[-6,-3],[1,-2],[8,-3],[12,-5]].forEach(q=>{g.beginPath();g.arc(q[0],q[1],2.3,0,7);g.fill()});
-  g.fillStyle='#d62839';g.beginPath();g.ellipse(-5,-10,4.2,2.8,-.2,0,7);g.fill();
-  g.fillStyle='rgba(255,255,255,.7)';g.beginPath();g.arc(-6,-11,1.1,0,7);g.fill();
+function sugar(ctx=g){
+  ctx.fillStyle='#fffaf2';ctx.beginPath();ctx.ellipse(0,-6,14,8,0,Math.PI,0);ctx.fill();
+  [[-11,-4],[-6,-3],[1,-2],[8,-3],[12,-5]].forEach(q=>{ctx.beginPath();ctx.arc(q[0],q[1],2.3,0,7);ctx.fill()});
+  ctx.fillStyle='#d62839';ctx.beginPath();ctx.ellipse(-5,-10,4.2,2.8,-.2,0,7);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.7)';ctx.beginPath();ctx.arc(-6,-11,1.1,0,7);ctx.fill();
 }
-function lava(){
-  g.fillStyle='rgba(0,0,0,.22)';[[-8,6,3.5],[2,11,2.5],[-10,-6,2.5],[0,-11,2]].forEach(q=>{g.beginPath();g.arc(q[0],q[1],q[2],0,7);g.fill()});
-  const gl=.6+.4*Math.sin(t*3),pth=c=>{g.beginPath();g.moveTo(c[0],c[1]);for(let i=2;i<c.length;i+=2)g.lineTo(c[i],c[i+1]);g.stroke()};
-  g.lineCap='round';g.lineJoin='round';
+function lava(ctx=g){
+  ctx.fillStyle='rgba(0,0,0,.22)';[[-8,6,3.5],[2,11,2.5],[-10,-6,2.5],[0,-11,2]].forEach(q=>{ctx.beginPath();ctx.arc(q[0],q[1],q[2],0,7);ctx.fill()});
+  const gl=.6+.4*Math.sin(t*3),pth=c=>{ctx.beginPath();ctx.moveTo(c[0],c[1]);for(let i=2;i<c.length;i+=2)ctx.lineTo(c[i],c[i+1]);ctx.stroke()};
+  ctx.lineCap='round';ctx.lineJoin='round';
   [[-14,-2,-8,-1,-6,4,-1,7],[-4,-14,-3,-9,2,-8],[3,12,7,9,13,8],[-12,9,-7,11]].forEach(c=>{
-    g.strokeStyle='rgba(255,120,20,'+(.4*gl)+')';g.lineWidth=4;pth(c);
-    g.strokeStyle='rgb(255,'+(170+60*gl|0)+',60)';g.lineWidth=1.6;pth(c)});
+    ctx.strokeStyle='rgba(255,120,20,'+(.4*gl)+')';ctx.lineWidth=4;pth(c);
+    ctx.strokeStyle='rgb(255,'+(170+60*gl|0)+',60)';ctx.lineWidth=1.6;pth(c)});
 }
 function zzz(){for(let i=0;i<3;i++){const q=(t*.5+i/3)%1;g.globalAlpha=Math.sin(q*Math.PI);text('z',ball.x+14+q*18+Math.sin(q*6)*4,ball.y-20-q*40,10+q*10)}g.globalAlpha=1}
 function lbBtnDraw(){
@@ -598,27 +613,27 @@ function hBtnDraw(){
   g.fillStyle=hmode?'#5d8ce6':'#8a939c';g.beginPath();g.roundRect(b.x+3,b.y+3,b.w-6,b.h/2-2,9);g.fill();
   menorah(b.x+24,b.y+38,1);
 }
-function drawBall(x,y,r,rot,sx,sy,sk){
+function drawBall(x,y,r,rot,sx,sy,sk,ctx=g){
   const gold=sk==='gold';
-  g.save();g.translate(x,y);g.rotate(rot);g.scale(sx*r/16,sy*r/16);
-  const bg=g.createRadialGradient(-5,-6,2,0,0,18);
+  ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.scale(sx*r/16,sy*r/16);
+  const bg=ctx.createRadialGradient(-5,-6,2,0,0,18);
   if(sk==='met'){bg.addColorStop(0,'#a39a91');bg.addColorStop(.5,'#716a64');bg.addColorStop(1,'#2e2a27')}
   else if(sk==='suf'){bg.addColorStop(0,'#f6c27a');bg.addColorStop(.6,'#d98b3a');bg.addColorStop(1,'#a65a1e')}
   else if(gold){bg.addColorStop(0,'#fffbd0');bg.addColorStop(.35,'#ffd84a');bg.addColorStop(.8,'#e0a000');bg.addColorStop(1,'#a8740a')}
   else{bg.addColorStop(0,'#fff');bg.addColorStop(.7,'#f4f8fc');bg.addColorStop(1,'#cfdbe8')}
-  g.fillStyle=bg;g.beginPath();g.arc(0,0,16,0,7);g.fill();
-  g.strokeStyle=sk==='met'?'rgba(15,10,8,.8)':sk==='suf'?'rgba(120,60,20,.6)':gold?'rgba(140,90,0,.6)':'rgba(120,150,180,.5)';g.lineWidth=1.5;g.stroke();
-  if(sk==='suf')sugar();if(sk==='met')lava();
-  g.fillStyle='#24323f';
-  if(fc===1){g.strokeStyle='#24323f';g.lineWidth=1.6;g.lineCap='round';[5,12].forEach(ex=>{g.beginPath();g.arc(ex,-3,2.4,.2,Math.PI-.2);g.stroke()})}
-  else if(fc===2){[5,12].forEach(ex=>{g.beginPath();g.arc(ex,-4,3.6,0,7);g.fill()});g.fillStyle='#fff';[5,12].forEach(ex=>{g.beginPath();g.arc(ex-1,-5,1.2,0,7);g.fill()});g.fillStyle='#24323f';g.beginPath();g.ellipse(9,6,2.2,2.8,0,0,7);g.fill()}
-  else{g.beginPath();g.arc(5,-3,2.6,0,7);g.fill();g.beginPath();g.arc(12,-3,2.6,0,7);g.fill();}
-  g.fillStyle=gold?'rgba(255,120,80,.45)':'rgba(255,140,150,.5)';g.beginPath();g.arc(9,4,3,0,7);g.fill();
+  ctx.fillStyle=bg;ctx.beginPath();ctx.arc(0,0,16,0,7);ctx.fill();
+  ctx.strokeStyle=sk==='met'?'rgba(15,10,8,.8)':sk==='suf'?'rgba(120,60,20,.6)':gold?'rgba(140,90,0,.6)':'rgba(120,150,180,.5)';ctx.lineWidth=1.5;ctx.stroke();
+  if(sk==='suf')sugar(ctx);if(sk==='met')lava(ctx);
+  ctx.fillStyle='#24323f';
+  if(fc===1){ctx.strokeStyle='#24323f';ctx.lineWidth=1.6;ctx.lineCap='round';[5,12].forEach(ex=>{ctx.beginPath();ctx.arc(ex,-3,2.4,.2,Math.PI-.2);ctx.stroke()})}
+  else if(fc===2){[5,12].forEach(ex=>{ctx.beginPath();ctx.arc(ex,-4,3.6,0,7);ctx.fill()});ctx.fillStyle='#fff';[5,12].forEach(ex=>{ctx.beginPath();ctx.arc(ex-1,-5,1.2,0,7);ctx.fill()});ctx.fillStyle='#24323f';ctx.beginPath();ctx.ellipse(9,6,2.2,2.8,0,0,7);ctx.fill()}
+  else{ctx.beginPath();ctx.arc(5,-3,2.6,0,7);ctx.fill();ctx.beginPath();ctx.arc(12,-3,2.6,0,7);ctx.fill();}
+  ctx.fillStyle=gold?'rgba(255,120,80,.45)':'rgba(255,140,150,.5)';ctx.beginPath();ctx.arc(9,4,3,0,7);ctx.fill();
   if(gold){
-    g.save();g.translate(-7,-8);g.fillStyle='rgba(255,255,255,'+(.55+.45*Math.sin(t*6))+')';
-    g.beginPath();g.moveTo(0,-5);g.lineTo(1.4,-1.4);g.lineTo(5,0);g.lineTo(1.4,1.4);g.lineTo(0,5);g.lineTo(-1.4,1.4);g.lineTo(-5,0);g.lineTo(-1.4,-1.4);g.closePath();g.fill();g.restore();
+    ctx.save();ctx.translate(-7,-8);ctx.fillStyle='rgba(255,255,255,'+(.55+.45*Math.sin(t*6))+')';
+    ctx.beginPath();ctx.moveTo(0,-5);ctx.lineTo(1.4,-1.4);ctx.lineTo(5,0);ctx.lineTo(1.4,1.4);ctx.lineTo(0,5);ctx.lineTo(-1.4,1.4);ctx.lineTo(-5,0);ctx.lineTo(-1.4,-1.4);ctx.closePath();ctx.fill();ctx.restore();
   }
-  g.restore();
+  ctx.restore();
 }
 function medal(cx,cy,s,on){
   g.save();g.translate(cx,cy);g.scale(s,s);
@@ -829,6 +844,16 @@ resize();goHome();requestAnimationFrame(loop);
 <div id="lbf" hidden><div class="card"><b>Choose a public username</b><p>3–16 letters, numbers or _. Don’t use your real name or personal info.</p>
 <input id="lbi" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false"><div id="lbe"></div></div>
 <div class="row"><button class="b o" id="lbsave">Save</button><button class="b" id="lbskip">Skip</button></div></div>
+</div>
+<div id="profile" hidden role="dialog" aria-modal="true" aria-labelledby="profiletitle">
+  <div class="card" id="profilecard">
+    <h2 id="profiletitle"></h2>
+    <p id="profileach"></p>
+    <b id="profileskinlabel" hidden>Skin collection</b>
+    <div id="profileskins"></div>
+    <p id="profilestatus" role="status"></p>
+    <button class="b" id="profileclose">Close</button>
+  </div>
 </div></div>
 <script type="module">
 // ===== PASTE YOUR FIREBASE CONFIG VALUES BETWEEN THE QUOTES BELOW =====
@@ -837,7 +862,102 @@ const BASE='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
 const BAD=['fuck','shit','bitch','cunt','nigg','fag','dick','pussy','porn','nazi','hitler','rape','slut','whore','cock','penis','vagina','sex','kill','admin','moderator'];
 const $=i=>document.getElementById(i),LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}},SS=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 let fb=null,user=null;
+// Separate public cosmetic documents keep all existing score/name documents untouched.
+const PROFILE_SKINS=[['white','Classic'],['gold','Golden'],['suf','Sufganiyah'],['met','Meteorite']];
+let profileTimer=0,profileInFlight=false,profileLast='',profileQueued=false,profileRequest=0,profileTrigger=null;
+function currentProfile(){
+  const skins=['white',...(owned?['gold']:[]),...(ownS?['suf']:[]),...(ownM?['met']:[])];
+  return {skins,equipped:skins.includes(skin)?skin:'white',achievements:ACH.filter(a=>got.includes(a.id)).length};
+}
+function profileChanged(){
+  if(!LS('hoplbname'))return;
+  clearTimeout(profileTimer);
+  profileTimer=setTimeout(syncProfile,350);
+}
+async function syncProfile(){
+  if(!LS('hoplbname'))return;
+  if(profileInFlight){profileQueued=true;return;}
+  profileInFlight=true;
+  try{
+    const {F,db}=await init(),uid=user.uid,p=currentProfile(),key=uid+JSON.stringify(p);
+    if(key===profileLast)return;
+    await F.setDoc(F.doc(db,'playerProfiles',uid),p);
+    profileLast=key;
+  }catch(e){console.warn('Profile sync unavailable:',e.code||e);}
+  finally{
+    profileInFlight=false;
+    if(profileQueued){profileQueued=false;profileChanged();}
+  }
+}
+function profileButton(uid,name){
+  const b=document.createElement('button');
+  b.className='profile-icon';b.type='button';b.title='View player profile';
+  b.setAttribute('aria-label','View profile of '+name);
+  b.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M3.5 21v-2a8.5 8.5 0 0 1 17 0v2z"/></svg>';
+  b.onclick=()=>{ck();openProfile(uid,name,b)};
+  return b;
+}
+function renderProfile(p){
+  const L=$('profileskins');
+  L.replaceChildren();
+  const skins=Array.isArray(p.skins)?p.skins:[];
+  const count=Number.isInteger(p.achievements)&&p.achievements>=0?p.achievements:null;
+  $('profileach').textContent=count===null?'Achievements unavailable':'Achievements unlocked: '+count+' / '+ACH.length;
+  $('profileskinlabel').hidden=false;
+  for(const [id,label] of PROFILE_SKINS){
+    if(!skins.includes(id))continue;
+    const card=document.createElement('div'),thumbnail=document.createElement('canvas'),title=document.createElement('span');
+    card.className='pskin'+(p.equipped===id?' equipped':'');
+    thumbnail.width=128;thumbnail.height=128;
+    thumbnail.setAttribute('aria-hidden','true');
+    drawBall(64,64,51,0,1,1,id,thumbnail.getContext('2d'));
+    title.textContent=label;card.append(thumbnail,title);
+    if(p.equipped===id){const tag=document.createElement('small');tag.textContent='Equipped';card.append(tag);}
+    L.append(card);
+  }
+  $('profilestatus').textContent=L.children.length?'':'No skins shared yet.';
+}
+async function openProfile(uid,name,trigger){
+  const req=++profileRequest;
+  profileTrigger=trigger;
+  $('profiletitle').textContent=name;
+  $('profileach').textContent='';
+  $('profileskinlabel').hidden=true;
+  $('profileskins').replaceChildren();
+  $('profilestatus').textContent='Loading profile…';
+  $('profile').hidden=false;
+  $('lbm').inert=true;
+  $('profileclose').focus();
+  try{
+    if(user&&uid===user.uid){
+      renderProfile(currentProfile());profileChanged();return;
+    }
+    const {F,db}=await init();
+    const d=await F.getDoc(F.doc(db,'playerProfiles',uid));
+    if(req!==profileRequest)return;
+    if(d.exists())renderProfile(d.data());
+    else $('profilestatus').textContent='This player has not shared their profile yet. It will appear when they open the updated game.';
+  }catch(e){
+    if(req===profileRequest)$('profilestatus').textContent='Profile is unavailable right now. Please try again later.';
+  }
+}
+function closeProfile(){
+  ++profileRequest;$('profile').hidden=true;$('lbm').inert=false;
+  if(profileTrigger&&profileTrigger.isConnected)profileTrigger.focus();
+  profileTrigger=null;
+}
+$('profileclose').onclick=()=>{ck();closeProfile()};
+$('profile').addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();closeProfile();}
+  if(e.key==='Tab'){e.preventDefault();$('profileclose').focus();}
+});
+let initPromise=null;
 async function init(){
+  if(fb)return fb;
+  if(!initPromise)initPromise=initFirebase().finally(()=>{initPromise=null});
+  return initPromise;
+}
+async function initFirebase(){
   if(fb)return fb;if(!CFG.apiKey||!CFG.projectId)throw {code:'hop/no-config'};if(location.protocol==='file:')throw {code:'hop/file'};
   const [{initializeApp},A,F]=await Promise.all([import(BASE+'app.js'),import(BASE+'auth.js'),import(BASE+'firestore.js')]);
   const app=initializeApp(CFG),auth=A.getAuth(app),db=F.getFirestore(app);
@@ -857,7 +977,7 @@ async function setName(raw){
     if(!ns.exists())tx.set(nr,{uid});
     tx.set(pr,{name:n,nameLower:k,score:Math.min(1000,Math.max(best,ps.exists()?ps.data().score:0)),updated:F.serverTimestamp()});
   });
-  SS('hoplbname',n);SS('hoplbsent',best);
+  SS('hoplbname',n);SS('hoplbsent',best);profileChanged();
 }
 async function sync(){
   try{
@@ -891,13 +1011,13 @@ async function load(){
   const L=$('lbl'),Y=$('lby');L.textContent='Loading…';Y.textContent='';$('lbr').hidden=true;
   $('lbname').textContent=LS('hoplbname')?'Change name':'Join';
   try{
-    const {F,db}=await init();await sync();
+    const {F,db}=await init();await sync();profileChanged();
     const col=F.collection(db,'players'),snap=await F.getDocs(F.query(col,F.orderBy('score','desc'),F.limit(100)));
     L.textContent='';let rk=0,prev=-1,mine=null;
     snap.docs.forEach((d,i)=>{const s=d.data();if(s.score!==prev){rk=i+1;prev=s.score}
       const r=document.createElement('div'),k=document.createElement('span'),n=document.createElement('span'),v=document.createElement('span');
       r.className='r'+(rk<4?' g'+rk:'')+(d.id===user.uid?' me':'');k.className='k';n.className='n';
-      k.textContent=rk;n.textContent=s.name;v.textContent=s.score;r.append(k,n,v);L.append(r);
+      k.textContent=rk;n.textContent=s.name;v.textContent=s.score;r.append(k,n,v,profileButton(d.id,s.name));L.append(r);
       if(d.id===user.uid)mine={rk,score:s.score}});
     if(!snap.size)L.textContent='No scores yet. Be the first!';
     if(!mine&&LS('hoplbname')){const m=await F.getDoc(F.doc(db,'players',user.uid));
@@ -910,7 +1030,9 @@ $('lbsave').onclick=async()=>{$('lbe').textContent='Saving…';try{await setName
 $('lbskip').onclick=()=>{SS('hoplbskip','1');show('list');load()};
 $('lbname').onclick=form;$('lbr').onclick=load;
 $('lbback').onclick=()=>{$('lb').hidden=true;window.lbOpen=false};
-window.LB={sync};addEventListener('online',sync);setTimeout(sync,3000);
+window.LB={sync,profileChanged};
+addEventListener('online',()=>{sync();profileChanged()});
+setTimeout(()=>{sync();profileChanged()},3000);
 </script>
 </body>
 </html>
