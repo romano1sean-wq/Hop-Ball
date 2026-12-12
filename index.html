@@ -2155,7 +2155,7 @@ resize();goHome();checkCollector();requestAnimationFrame(loop);
   <p>Optionally share your time in Hop Ball and achievement list with the game creator. These details are not public. Time includes gameplay, menus and pauses while the game is visible, starting when you allow sharing. Background tabs do not count. No contacts, location or personal details are collected.</p>
   <p>Changing this choice is always possible in Settings. If you turn sharing off, your shared details are removed when the game is connected. Your usual public leaderboard score and cosmetics stay unchanged.</p>
   <p id="statsstatus" role="status"></p>
-  <div class="row"><button class="b o" id="statsyes">Allow sharing</button><button class="b" id="statsno">Don't share</button></div>
+  <div class="row"><button class="b" id="statsyes">Share</button><button class="b" id="statsno">Don't share</button></div>
  </div>
 </div>
 <div class="private-overlay" id="adminpanel" hidden role="dialog" aria-modal="true" aria-labelledby="admintitle">
@@ -2204,7 +2204,7 @@ async function verifyCreator(force=false){
   })().finally(()=>{creatorCheck=null});
   return creatorCheck;
 }
-let statsDeleteBusy=false,statsChoice=LS('hopstatschoice'),statsSeconds=0,statsUID=null,statsBusy=false,statsReady=false,statsKey='',statsEpoch=0,statsTick=0,statsSyncAt=0;
+let statsDeleteBusy=false,statsChoice=LS('hopstatschoice'),statsSeconds=0,statsUID=null,statsBusy=false,statsReady=false,statsKey='',statsEpoch=0,statsTick=0,statsSyncAt=0,statsPromptShown=false;
 function localStatsKey(){return 'hopprivatestats:'+statsUID}
 function saveLocalStats(){if(statsUID&&statsChoice==='yes')SS(localStatsKey(),String(Math.floor(statsSeconds)))}
 function loadLocalStats(uid){
@@ -2243,10 +2243,18 @@ function tickPrivate(dt){
 function showControls(){
   $('creatorbtn').hidden=!creatorAccess||state!=='home'||lbOpen;
   $('statsbtn').hidden=state!=='set'||lbOpen||!LS('hoplbname');
+  // Prompt once only if the player has not previously made a sharing choice.
+  // Existing declines and accepts remain saved; the Settings control is always available.
+  if(!statsChoice&&!statsPromptShown&&LS('hoplbname')&&state==='home'&&!lbOpen&&!document.hidden){
+    statsPromptShown=true;openStats();
+  }
 }
 function openStats(){
   if(!LS('hoplbname'))return;
-  window.lbOpen=true; $('statsstatus').textContent=statsChoice==='yes'?'Sharing is currently on.':'Sharing is currently off.';
+  window.lbOpen=true;
+  $('statsstatus').textContent=statsChoice==='yes'?'Sharing is currently on.':statsChoice==='no'?'Sharing is currently off.':'Sharing is optional. You can keep playing either way.';
+  $('statsyes').textContent=statsChoice==='yes'?'Keep sharing':'Share';
+  $('statsno').textContent=statsChoice==='yes'?'Stop sharing':"Don't share";
   $('statsdialog').hidden=false;
 }
 function closeStats(){ $('statsdialog').hidden=true;window.lbOpen=!$('lb').hidden; }
@@ -2292,41 +2300,61 @@ function showAdminList(){
 function closeAdmin(){++adminReq;$('adminpanel').hidden=true;window.lbOpen=false;}
 async function openAdmin(){
   if(!await verifyCreator(true)||state!=='home'||lbOpen)return;
-  window.lbOpen=true;$('adminpanel').hidden=false;showAdminList();
-  const req=adminReq;const list=$('adminlist');list.replaceChildren();$('adminstatus').textContent='Loading players…';
+  window.lbOpen=true;$('adminpanel').hidden=false;await refreshSharedList();
+}
+async function refreshSharedList(){
+  showAdminList();
+  const req=adminReq,list=$('adminlist');list.replaceChildren();adminPlayers=new Map();
+  $('adminstatus').textContent='Loading players who share stats…';
   try{
+    if(!await verifyCreator(true))throw new Error('not authorized');
     const {F,db}=await init(),snap=await F.getDocs(F.query(F.collection(db,'players'),F.orderBy('nameLower')));
     if(req!==adminReq)return;
-    adminPlayers=new Map();
-    for(const d of snap.docs){
-      const data=d.data(),name=String(data.name||'Player'),row=document.createElement('div'),summary=document.createElement('div'),label=document.createElement('span'),meta=document.createElement('span');
-      adminPlayers.set(d.id,data);row.className='r';summary.className='admin-player-summary';label.className='n';label.textContent=name;
-      meta.className='admin-player-meta';meta.textContent='Best: '+publicBest(data)+' · Updated: '+leaderboardUpdated(data.updated);
-      summary.append(label,meta);
-      const b=profileButton(d.id,name);b.onclick=()=>{ck();void adminPlayer(d.id,name)};row.append(summary,b);list.append(row);
+    const docs=snap.docs;
+    let incomplete=false;
+    // Firestore rules only allow individual private-stat reads; check in small batches.
+    // A non-existent stats document means sharing is not enabled/synced. Never render that player.
+    for(let i=0;i<docs.length;i+=6){
+      if(req!==adminReq)return;
+      const checked=await Promise.all(docs.slice(i,i+6).map(async d=>{
+        try{
+          const st=await F.getDocFromServer(F.doc(db,'playerPrivateStats',d.id));
+          return st.exists()?d:null;
+        }catch(e){incomplete=true;return null;}
+      }));
+      if(req!==adminReq)return;
+      for(const d of checked){
+        if(!d)continue;
+        const data=d.data(),name=String(data.name||'Player'),row=document.createElement('div'),summary=document.createElement('div'),label=document.createElement('span'),meta=document.createElement('span');
+        adminPlayers.set(d.id,data);row.className='r';summary.className='admin-player-summary';label.className='n';label.textContent=name;
+        meta.className='admin-player-meta';meta.textContent='Best: '+publicBest(data)+' · Updated: '+leaderboardUpdated(data.updated);
+        summary.append(label,meta);
+        const b=profileButton(d.id,name);b.onclick=()=>{ck();void adminPlayer(d.id,name)};row.append(summary,b);list.append(row);
+      }
     }
-    $('adminstatus').textContent=snap.size+' registered players';
-  }catch(e){if(req===adminReq)$('adminstatus').textContent='Could not load players.'}
+    $('adminstatus').textContent=adminPlayers.size+' sharing player'+(adminPlayers.size===1?'':'s')+(incomplete?' · Some stats unavailable':'');
+    if(!adminPlayers.size&&!incomplete){const empty=document.createElement('p');empty.textContent='No players have shared their stats yet.';list.append(empty);}
+  }catch(e){if(req===adminReq)$('adminstatus').textContent='Could not load shared players.'}
 }
 function durationLabel(seconds){
   const n=Math.max(0,Math.floor(seconds));return Math.floor(n/3600)+'h '+Math.floor(n%3600/60)+'m '+n%60+'s';
 }
 async function adminPlayer(uid,name){
+  if(!adminPlayers.has(uid))return;
   const req=++adminReq,info=$('admininfo');$('adminlist').hidden=true;$('adminback').hidden=false;info.hidden=false;info.replaceChildren();
   $('adminstatus').textContent=name+' · Loading shared stats…';
   try{
     if(!await verifyCreator(true))throw new Error('not authorized');
     const {F,db}=await init();
-    let player=adminPlayers.get(uid);
-    if(!player){const p=await F.getDocFromServer(F.doc(db,'players',uid));if(p.exists())player=p.data();}
-    if(req!==adminReq)return;
-    $('adminstatus').textContent=name;
-    info.append(publicSummary(player));
-    const heading=document.createElement('b');heading.textContent='Optional shared gameplay statistics';info.append(heading);
+    const player=adminPlayers.get(uid);
     const d=await F.getDocFromServer(F.doc(db,'playerPrivateStats',uid));
     if(req!==adminReq)return;
+    // If sharing was disabled after the list loaded, remove the now-private player.
+    if(!d.exists()){await refreshSharedList();return;}
+    $('adminstatus').textContent=name;
+    info.append(publicSummary(player));
+    const heading=document.createElement('b');heading.textContent='Shared gameplay statistics';info.append(heading);
     const time=document.createElement('b');info.append(time);
-    if(!d.exists()){time.textContent='No shared gameplay stats.';return;}
     const data=d.data(),unlocked=new Set(data.achievements||[]);
     time.textContent='Time in game: '+durationLabel(data.seconds||0);
     const count=document.createElement('p');count.textContent=unlocked.size+' / '+ACH.length+' achievements unlocked';info.append(count);
@@ -2334,7 +2362,7 @@ async function adminPlayer(uid,name){
   }catch(e){if(req===adminReq)$('adminstatus').textContent='Shared stats unavailable.'}
 }
 $('creatorbtn').onclick=()=>{ck();void openAdmin()};
-$('adminback').onclick=()=>{showAdminList();$('adminstatus').textContent=adminPlayers.size+' registered players'};
+$('adminback').onclick=()=>{void refreshSharedList()};
 $('adminclose').onclick=closeAdmin;
 for(const id of ['creatorbtn','statsbtn','statsdialog','adminpanel']){
   $(id).addEventListener('pointerdown',e=>e.stopPropagation());
